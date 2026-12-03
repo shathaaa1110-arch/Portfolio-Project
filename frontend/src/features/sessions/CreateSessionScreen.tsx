@@ -11,21 +11,31 @@ import { ApiError } from "@/shared/api/errors";
 import { layoutDirection } from "@/shared/layout";
 import { theme } from "@/shared/theme";
 import { createSession } from "./api/create";
-import { RIYADH, riyadhDate, sessionError, sessionInput, shiftDate } from "./model";
+import { RIYADH, sessionError, sessionInput, sessionLinkDefaults, type SessionLink } from "./model";
+export type { SessionLink } from "./model";
 import { SessionFooter, room } from "./components/SessionLayout";
 import { SessionHeader, SessionIcon } from "./components/SessionChrome";
 import { SessionEditors, type SessionField } from "./components/SessionEditors";
 
 // Retain this form through the sign-in screens; never store a token in the draft.
-let resumeDraft: { name: string; date: string; time: string; district: District | null } | null = null;
+let resumeDraft: { name: string; date: string; time: string; district: District | null; connectorRef?: string } | null = null;
 
-export function CreateSessionScreen() {
-  const [date, setDate] = useState(() => resumeDraft?.date ?? shiftDate(riyadhDate(), 1));
-  const [time, setTime] = useState(resumeDraft?.time ?? "20:30");
-  const [name, setName] = useState(() => resumeDraft?.name ?? "عشاء " + new Intl.DateTimeFormat("ar-SA", { weekday: "long", timeZone: RIYADH }).format(new Date(`${date}T12:00:00+03:00`)));
-  const [district, setDistrict] = useState<District | null>(resumeDraft?.district ?? null);
+export function CreateSessionScreen(link: SessionLink = {}) {
+  const [initial] = useState(() => {
+    const defaults = sessionLinkDefaults(link);
+    // A new Sauce link must not inherit another conversation's pending form.
+    const draft = resumeDraft && !defaults.invalidRef
+      && (!defaults.connectorRef || defaults.connectorRef === resumeDraft.connectorRef) ? resumeDraft : null;
+    return { ...defaults, ...draft };
+  });
+  const connectorRef = initial.connectorRef;
+  const [date, setDate] = useState(initial.date);
+  const [time, setTime] = useState(initial.time);
+  const [name, setName] = useState(() => initial.name ?? "عشاء " + new Intl.DateTimeFormat("ar-SA", { weekday: "long", timeZone: RIYADH }).format(new Date(`${date}T12:00:00+03:00`)));
+  const [district, setDistrict] = useState<District | null>(initial.district);
   const [field, setField] = useState<SessionField>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initial.invalidRef ? "رابط صَوْص غير صحيح. اطلب رابطًا جديدًا من المحادثة."
+    : initial.invalidFields ? "بعض تفاصيل الرابط غير صحيحة. راجع الحي والموعد قبل الإنشاء." : "");
   const [saving, setSaving] = useState(false);
   const [needsLogin, setNeedsLogin] = useState(false);
   const inFlight = useRef(false);
@@ -34,14 +44,14 @@ export function CreateSessionScreen() {
   const display = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-arab", { timeZone: RIYADH, ...options }).format(when);
 
   async function submit() {
-    if (inFlight.current || success.current) return;
+    if (inFlight.current || success.current || initial.invalidRef) return;
     if (needsLogin) {
-      resumeDraft = { name, date, time, district };
+      resumeDraft = { name, date, time, district, connectorRef };
       router.push({ pathname: "/login", params: { returnTo: "/sessions/new" } }); return;
     }
     inFlight.current = true; setSaving(true); setError("");
     try {
-      const body = sessionInput(name, date, time, district?.id ?? "");
+      const body = { ...sessionInput(name, date, time, district?.id ?? ""), ...(connectorRef ? { connector_ref: connectorRef } : {}) };
       const account = await loadSession();
       if (!account) { setNeedsLogin(true); setError("سجّل دخولك لإنشاء الجلسة. أصحابك يقدرون ينضمون كضيوف."); return; }
       const created = await createSession(account.token, body);
@@ -103,6 +113,7 @@ export function CreateSessionScreen() {
               <SessionIcon name="next" size={22} />
             </Pressable>
             <AppText style={styles.paperHint}>تقدر تعدّل التفاصيل قبل الإنشاء.</AppText>
+            {!!connectorRef && <AppText style={styles.paperHint}>مرتبطة بصَوْص: تصله حالة الجلسة والمكان المختار، دون أسماء المشاركين أو تفضيلاتهم.</AppText>}
           </View>
         </View>
         <View style={styles.people}><SessionIcon name="people" size={27} /><AppText style={styles.peopleText}>حتى ٨ أشخاص، وكل شخص يضيف ذوقه.</AppText></View>
@@ -112,7 +123,7 @@ export function CreateSessionScreen() {
     <SessionFooter>
       {!!error && <AppText accessibilityRole="alert" style={styles.error}>{error}</AppText>}
       <Pressable accessibilityRole="button" accessibilityLabel={needsLogin ? "تسجيل الدخول لإنشاء الجلسة" : "إنشاء الجلسة"}
-        accessibilityState={{ disabled: saving, busy: saving }} disabled={saving} onPress={submit}
+        accessibilityState={{ disabled: saving || initial.invalidRef, busy: saving }} disabled={saving || initial.invalidRef} onPress={submit}
         style={({ pressed }) => [styles.submit, (pressed || saving) && styles.pressed]}>
         <AppText style={styles.submitText}>{saving ? "جارٍ إنشاء الجلسة..." : needsLogin ? "تسجيل الدخول" : "إنشاء الجلسة"}</AppText>
         <SessionIcon name="arrow" color={theme.colors.onPrimary} size={23} />

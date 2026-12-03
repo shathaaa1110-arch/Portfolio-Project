@@ -6,6 +6,19 @@ choose a restaurant together.
 
 [Web app](https://thouq.onrender.com) · [API health](https://thouq-api.onrender.com/api/v1/health) · [Documentation](Docs/README.md)
 
+## Sauce integration — local implementation
+
+Sauce can request a link with a district and time, then read the linked outing's
+current stage and winning restaurant. Creating an outing still requires the
+organizer's account and explicit action. Personal answers and individual votes
+stay in Thouq. The connector does not book restaurants.
+
+Apply migration `0014_connector_ref` and set `WEB_BASE_URL` before deploying the
+API and web app. Production activation and a real Sauce/WhatsApp test remain
+separate from local verification. See the [integration contract](Docs/Sauce-Connector-API.md),
+[Arabic file-by-file guide](Docs/Sauce-Connector.ar.md), and
+[validation evidence](Docs/Sauce-Connector-Validation.md).
+
 ## Run the project
 
 The integration branch is `deployment`. The app uses Expo SDK 58, FastAPI and
@@ -38,6 +51,7 @@ signing setup; Expo Go does not prove notification delivery.
 | `frontend/src/features` | Feature screens, state and API adapters |
 | `frontend/src/shared` | Shared UI, theme and HTTP tools |
 | `backend/app` | FastAPI routes, services and infrastructure |
+| `backend/app/services/connector` | Sauce link generation and private-reference status lookup |
 | `backend/tests` | Unit and PostgreSQL integration tests |
 | `database/migrations` | Versioned Alembic schema changes |
 | `Docs` | Architecture, contracts and Arabic guides |

@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS outings (
     tiebreak_ends_at TIMESTAMP,
     current_round_id uuid NOT NULL,  -- DB-07 (0012): the one active round; a trigger creates round 1
     code_released_at TIMESTAMPTZ,    -- DB-07 (0012): set when a finished outing frees its invite code
+    connector_ref TEXT CONSTRAINT uq_outings_connector_ref UNIQUE, -- 0014: optional Sauce reference
     created_at TIMESTAMP NOT NULL,
     FOREIGN KEY (group_id) REFERENCES groups(id),
     FOREIGN KEY (organizer_id) REFERENCES users(id)

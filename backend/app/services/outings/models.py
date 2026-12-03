@@ -44,6 +44,7 @@ class Outing(Base):
     # Set when the invite code is freed for a new outing, a day after this one starts (0012).
     code_released_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=now_utc)
+    connector_ref: Mapped[str | None] = mapped_column(Text)  # 0014: the Sauce chat it started from
 
 
 class Participant(Base):

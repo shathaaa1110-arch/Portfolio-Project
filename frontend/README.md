@@ -2,6 +2,19 @@
 
 [Arabic architecture and learning guide](../Docs/Frontend-Architecture.ar.md)
 
+## Sauce creation links
+
+`/sessions/new` accepts `connectorRef`, `district`, `districtName`, `date`, and
+`time`. The sessions feature validates these values, fills the existing form and
+includes optional `connector_ref` when the organizer creates the outing. The
+existing sign-in flow keeps the form in memory; a full reload during sign-in
+requires reopening the original Sauce link. Invalid references show an error
+instead of silently creating an unlinked outing.
+
+`npm run test:connector` covers this behavior and is included in `npm run check`.
+See the [Arabic walkthrough](../Docs/Sauce-Connector.ar.md) and
+[API contract](../Docs/Sauce-Connector-API.md).
+
 ## App icon
 
 The approved Haila icon is stored in `assets/images/branding/` and configured

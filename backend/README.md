@@ -169,6 +169,7 @@ backend/
 │   │   └── health.py        # GET /api/v1/health
 │   └── services/            # one module per service (TechnicalDoc 4.11)
 │       ├── auth/            # sign up, verification code, tokens
+│       ├── connector/       # Sauce creation links and current result summaries
 │       ├── outings/         # groups and outings, join, guests
 │       ├── preferences/     # participant preferences
 │       ├── plan/            # recommendation engine and the plan
@@ -181,6 +182,16 @@ backend/
 A new endpoint goes in its service's `router.py`; the service is already mounted.
 
 ## Environment variables
+
+`WEB_BASE_URL` is the web app's HTTPS origin for Sauce creation links, for example
+`https://thouq.onrender.com`. It is separate from `INVITE_BASE_URL` (participant
+invitations). Leaving it empty disables link issuance with a clear 503 response.
+The connector needs migration `0014_connector_ref`. See the
+[connector contract and release steps](../Docs/Sauce-Connector-API.md).
+
+`app/services/connector/router.py` owns the two GET routes. The outing service
+owns saving `connector_ref`; the voting service exposes a shared read-only result
+through `app/services/voting/__init__.py`. No additional package is required.
 
 | Name | What it is |
 | --- | --- |

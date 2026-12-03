@@ -1,5 +1,18 @@
 # Thouq · Technical Documentation
 
+## Sauce connector — 3 December 2026
+
+Local implementation on top of `deployment` at `5938492`; not a confirmed live release.
+Two public GET endpoints issue a prefilled creation link and read the current outing
+summary using a private random reference. `outings.connector_ref` is nullable and
+unique (migration `0014_connector_ref`). Outing creation and the existing participant
+flow keep their authentication rules. Voting exposes its shared read-only result
+function through `services/voting/__init__.py`; the connector selects only approved
+summary fields. No booking action or personal participant data is exposed.
+See the [API contract](Sauce-Connector-API.md), [Arabic guide](Sauce-Connector.ar.md)
+and [validation record](Sauce-Connector-Validation.md). Earlier dated entries retain
+their original source versions.
+
 ## Restaurant search, details and Arabic alignment — 17 November 2026
 
 Public browsing now has a separate `/search` conversation with Haila: food or restaurant name, then district, then results. It uses the existing `search`, `cuisine` and `district_id` parameters before pagination. Answers can be edited or cleared. Home keeps its header and Today pick.
@@ -267,7 +280,7 @@ Every screen in the first version is designed. Some still need the changes agree
 
 ## 1. System architecture
 
-Thouq follows a client-server architecture with three layers: a client app (mobile, with a web version for guests), a REST API, and a relational database. External services are used only for sending the login code and for push notifications.
+Thouq follows a client-server architecture with three layers: a client app (mobile, with a web version for guests), a REST API, and a relational database. External services send the login code and push notifications. The optional Sauce connector accepts link/status requests; Thouq does not call Sauce or perform bookings.
 
 ```mermaid
 flowchart TB
@@ -281,11 +294,13 @@ flowchart TB
         PLAN["Plan<br/>service"]
         AUTH["Auth<br/>service"]
         REC["Recommendation<br/>engine"]
+        CONNECT["Sauce connector<br/>link and current result"]
     end
 
     PUSH["Expo push service<br/>notifies devices"]
     DB[("PostgreSQL")]
     SMS["Authentica<br/>SMS (OTP)"]
+    SAUCE["Sauce<br/>external caller"]
 
     App -->|"HTTPS / JSON"| GW
     GW --> GRP
@@ -293,6 +308,8 @@ flowchart TB
     GW --> VOTE
     GW --> PLAN
     GW --> AUTH
+    SAUCE -->|"district/time or private reference"| CONNECT
+    CONNECT -->|"read only"| DB
     PLAN --> REC
     GRP -->|"send notification"| PUSH
     GRP --> DB
@@ -308,13 +325,13 @@ flowchart TB
     classDef external fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A,stroke-dasharray: 4 3
 
     class App client
-    class GW,GRP,PREF,VOTE,PLAN,AUTH,REC service
+    class GW,GRP,PREF,VOTE,PLAN,AUTH,REC,CONNECT service
     class DB data
-    class PUSH,SMS external
+    class PUSH,SMS,SAUCE external
     style Server fill:#F7FCFA,stroke:#0F6E56,color:#04342C
 ```
 
-Read the diagram from top to bottom: the app sends every request to the REST API, the API passes it to one service, and the services use the database and the two external services.
+Read the diagram from top to bottom: the app sends requests to the REST API and services use the database, SMS and push providers. Sauce calls the connector's public GET endpoints; its reference permits only a limited summary. The user still creates and joins outings through the existing app endpoints.
 
 - Colours mark the layers: purple for the client, green for the API server, amber for the data layer, and grey with a dashed border for external services.
 - Every arrow is a request, and the label says what travels.
@@ -450,6 +467,7 @@ erDiagram
         text status
         text name
         text invite_code UK
+        text connector_ref UK "nullable; private Sauce reference"
         timestamptz starts_at
         text district
         timestamptz tiebreak_ends_at
@@ -605,6 +623,7 @@ One row per occasion, whether a one-off session or one of a group's outings.
 | name | text | yes | Given by the organizer, for example "Thursday dinner" |
 | status | text | yes | `invite`, `preferences`, `voting`, `tiebreak`, or `result` (checked by the database). The first three and the last match the four stages shown in the app |
 | invite_code | text | yes | Four upper-case letters and digits (checked by the database). Unique among outings that have not released their code (partial unique index on `code_released_at IS NULL`). Generated without `0 O 1 I L`, which are easy to confuse. Carried by the invite link |
+| connector_ref | text | no | Migration 0014: unique optional 22-character private reference. Saved by outing creation, read by the Sauce connector. Not an invitation or login token. Multiple ordinary outings may have NULL. |
 | starts_at | timestamptz | yes | Date and time set by the organizer. The meal (breakfast, lunch, afternoon, dinner, late night) is worked out from it and matched against the restaurants' `meal_fit` columns |
 | district | text | yes | Meeting area chosen by the organizer: an `id` from `districts`. Distances are measured from that district's centre |
 | tiebreak_ends_at | timestamptz | no | Set when a tie-break starts: the moment the 30 seconds end |

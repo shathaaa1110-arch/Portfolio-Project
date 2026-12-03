@@ -5,6 +5,30 @@ export const RIYADH = "Asia/Riyadh";
 export const MAX_AHEAD_DAYS = 60;
 const DAY = 86_400_000;
 
+// URL values are untrusted and repeated query parameters can be arrays.
+export type SessionLink = { connectorRef?: string | string[]; district?: string | string[];
+  districtName?: string | string[]; date?: string | string[]; time?: string | string[] };
+
+export function sessionLinkDefaults(link: SessionLink) {
+  const single = (value: unknown, max: number) => typeof value === "string" && value.length <= max ? value : undefined;
+  const connectorRef = single(link.connectorRef, 22);
+  const refValid = connectorRef !== undefined && /^[A-Za-z0-9_-]{22}$/.test(connectorRef);
+  const rawDate = single(link.date, 10), rawTime = single(link.time, 5);
+  const dateStamp = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? Date.parse(`${rawDate}T12:00:00Z`) : NaN;
+  const dateValid = Number.isFinite(dateStamp) && new Date(dateStamp).toISOString().slice(0, 10) === rawDate;
+  const timeValid = rawTime !== undefined && /^([01]\d|2[0-3]):[0-5]\d$/.test(rawTime);
+  const district = single(link.district, 64), districtName = single(link.districtName, 120);
+  return {
+    connectorRef: refValid ? connectorRef : undefined,
+    invalidRef: link.connectorRef !== undefined && !refValid,
+    date: dateValid ? rawDate! : shiftDate(riyadhDate(), 1),
+    time: timeValid ? rawTime! : "20:30",
+    district: district?.trim() && districtName?.trim() ? { id: district, name_ar: districtName } : null,
+    invalidFields: (link.date !== undefined && !dateValid) || (link.time !== undefined && !timeValid)
+      || ((link.district !== undefined || link.districtName !== undefined) && !(district?.trim() && districtName?.trim())),
+  };
+}
+
 export function latinDigits(text: string): string {
   return text.replace(/[٠-٩]/g, n => String("٠١٢٣٤٥٦٧٨٩".indexOf(n)))
     .replace(/[۰-۹]/g, n => String("۰۱۲۳۴۵۶۷۸۹".indexOf(n)));

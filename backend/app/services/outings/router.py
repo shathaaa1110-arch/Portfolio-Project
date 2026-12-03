@@ -27,6 +27,7 @@ PAST_GRACE = timedelta(minutes=5)
 MAX_AHEAD = timedelta(days=60)
 CODE_ATTEMPTS = 10
 OPEN_CODE_INDEX = "ux_outings_invite_code"  # migration 0012
+CONNECTOR_REF_CONSTRAINT = "uq_outings_connector_ref"  # migration 0014
 # A code stays with its outing until a day after it starts (a retry reuses the link); after that a
 # finished outing gives it up, so the code can serve a new outing.
 RELEASE_CODE = text("""
@@ -39,12 +40,14 @@ logger = logging.getLogger(__name__)
 router = APIRouter(tags=["outings"])
 
 DISTRICT_EXISTS = text("SELECT 1 FROM districts WHERE id = :id")
+REF_USED = text("SELECT 1 FROM outings WHERE connector_ref = :ref")
 
 
 class SessionIn(BaseModel):
     name: str = Field(min_length=1, max_length=MAX_NAME_CHARS)
     starts_at: datetime
     district: str = Field(min_length=1, max_length=64)  # an id from GET /districts
+    connector_ref: str | None = Field(None, pattern=r"^[A-Za-z0-9_-]{22}$")
 
     @field_validator("name", "district")
     @classmethod
@@ -73,9 +76,13 @@ def create_session(body: SessionIn, user: User = Depends(current_user), db: Sess
         if db.execute(DISTRICT_EXISTS, {"id": body.district}).first() is None:
             raise ApiError(422, "UNKNOWN_DISTRICT", "Choose a district from the list.")
 
+        ref = body.connector_ref
+        if ref and db.execute(REF_USED, {"ref": ref}).first():
+            ref = None  # the link was used already: a normal outing, not linked to the chat
+
         for _ in range(CODE_ATTEMPTS):
             outing = Outing(organizer_id=user.id, name=body.name, status=INVITE, invite_code=new_code(),
-                            starts_at=body.starts_at, district=body.district)
+                            starts_at=body.starts_at, district=body.district, connector_ref=ref)
             try:
                 # Savepoint: a taken code undoes this attempt only, and the loop tries another code.
                 with db.begin_nested():
@@ -84,6 +91,11 @@ def create_session(body: SessionIn, user: User = Depends(current_user), db: Sess
                     db.flush()
                 break
             except IntegrityError as exc:
+                if CONNECTOR_REF_CONSTRAINT in str(exc.orig):
+                    # Another request claimed the same link after REF_USED was read.
+                    # Keep the first association and retry this outing without it.
+                    ref = None
+                    continue
                 if OPEN_CODE_INDEX not in str(exc.orig):
                     raise
         else:

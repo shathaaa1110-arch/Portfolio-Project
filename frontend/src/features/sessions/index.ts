@@ -3,7 +3,7 @@ export { registerSessionsMocks } from "./mocks";
 
 // Join-by-code screen.
 export { JoinSessionScreen } from "./JoinSessionScreen";
-export { CreateSessionScreen } from "./CreateSessionScreen";
+export { CreateSessionScreen, type SessionLink } from "./CreateSessionScreen";
 export { SessionScreen } from "./SessionScreen";
 export { registerSessionFlowMocks } from "./flowMocks";
 
