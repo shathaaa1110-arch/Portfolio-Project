@@ -118,4 +118,5 @@ def create_session(body: SessionIn, user: User = Depends(current_user), db: Sess
         "invite_code": outing.invite_code,
         "invite_url": invite_url(outing.invite_code),
         "status": outing.status,
+        "connector_linked": outing.connector_ref is not None,
     }

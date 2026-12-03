@@ -55,8 +55,12 @@ def test_the_outing_is_linked_once_and_shows_no_person(api):  # noqa: F811
     body = {"name": "عشاء", "starts_at": _later(days=2), "district": q["district"], "connector_ref": ref}
     _, first = user("Private Name")
     _, second = user()
-    assert client.post(URL, json=body, headers=first).status_code == 201
-    assert client.post(URL, json=body, headers=second).status_code == 201  # a normal outing, not linked
+    linked = client.post(URL, json=body, headers=first)
+    assert linked.status_code == 201
+    assert linked.json()["connector_linked"] is True
+    unlinked = client.post(URL, json=body, headers=second)  # a normal outing, not linked
+    assert unlinked.status_code == 201
+    assert unlinked.json()["connector_linked"] is False
     r = client.get(f"{OUTINGS}/{ref}")
     s = r.json()
     assert s["stage"] == "invite" and s["people"] == 1 and s["winner"] is None
@@ -122,6 +126,7 @@ def test_claim_collision_retries_without_reassigning_the_first_outing(api, monke
     monkeypatch.setattr(Session, "execute", stale_lookup)
     second = client.post(URL, json=body, headers=headers)
     assert second.status_code == 201
+    assert second.json()["connector_linked"] is False
     rows = conn.execute(sa.text("SELECT id FROM outings WHERE connector_ref = :r"), {"r": ref}).scalars().all()
     assert [str(x) for x in rows] == [first]
     assert second.json()["outing_id"] != first
