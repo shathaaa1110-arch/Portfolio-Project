@@ -1,5 +1,22 @@
 # Thouq database setup (DB-02 / DB-03 / DB-08 / DB-13 / DB-14 / DB-15)
 
+## Sauce connector migration — 3 December 2026
+
+Migration `0014_connector_ref` follows `0013_user_token_version` and adds nullable
+TEXT `outings.connector_ref` with unique constraint `uq_outings_connector_ref`.
+Existing outings remain NULL. Normal outing creation may leave it NULL; a linked
+outing saves it atomically with its organizer. The unique constraint prevents two
+outings claiming one reference, including concurrent requests. No new table or
+WhatsApp conversation data is stored. `schema.sql` and the technical ERD include
+the field; Alembic remains the migration authority.
+
+Run `alembic -c database/alembic.ini upgrade head` before deploying the updated
+API. Downgrading removes connector associations, so rollback testing belongs on
+the disposable local test database. This local change has not migrated Render.
+See the [Arabic integration guide](../Docs/Sauce-Connector.ar.md) and
+[validation evidence](../Docs/Sauce-Connector-Validation.md). Earlier dated
+baseline notes below remain historical.
+
 This workflow uses installed PostgreSQL 18, Python 3.12, SQLAlchemy/Psycopg,
 and Alembic 1.20.0. It provides separate local development and disposable test
 databases. DB-02 establishes migration tracking; DB-03 creates `users` with a

@@ -2,6 +2,7 @@
 from app.api.v1 import health
 from app.services.auth.router import router as auth_router
 from app.services.auth.users import router as users_router
+from app.services.connector.router import router as connector_router
 from app.services.outings.join import router as join_router
 from app.services.outings.router import router as outings_router
 from app.services.outings.state import router as outing_state_router
@@ -34,3 +35,4 @@ api_router.include_router(restaurants_router)
 api_router.include_router(districts_router)
 api_router.include_router(saved_restaurants_router)
 api_router.include_router(voting_router)
+api_router.include_router(connector_router)

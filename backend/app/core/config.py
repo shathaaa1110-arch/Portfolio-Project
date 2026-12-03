@@ -37,6 +37,9 @@ class Settings(BaseSettings):
 # Empty means the API returns invite_url: null and the app shares the code only.
     invite_base_url: str = ""
 
+# Start of the web app, e.g. https://thouq.onrender.com (links given to Sauce).
+    web_base_url: str = ""
+
 # Header that carries the caller's real address behind a proxy, for the per-client limits
 # (app/core/rate_limit.py). Empty means the connection's own address (local runs and tests).
     client_ip_header: str = ""

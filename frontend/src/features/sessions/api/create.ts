@@ -1,7 +1,7 @@
 import { request } from "@/shared/api/client";
 import { invalidResponseError } from "@/shared/api/errors";
 
-export type CreateSessionInput = { name: string; starts_at: string; district: string };
+export type CreateSessionInput = { name: string; starts_at: string; district: string; connector_ref?: string };
 export type CreatedSession = {
   outing_id: string;
   invite_code: string;
