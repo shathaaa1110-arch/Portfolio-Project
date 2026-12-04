@@ -75,7 +75,8 @@ def test_create_stores_one_outing_and_its_organizer(api):
     r = _create(client, headers)
     assert r.status_code == 201
     body = r.json()
-    assert set(body) == {"outing_id", "invite_code", "invite_url", "status"}
+    assert set(body) == {"outing_id", "invite_code", "invite_url", "status", "connector_linked"}
+    assert body["connector_linked"] is False  # created without a Sauce link
     assert body["status"] == "invite"
     assert len(body["invite_code"]) == 4 and set(body["invite_code"]) <= set(codes.ALPHABET)
     assert body["invite_url"] == f"https://thouq.example/join/{body['invite_code']}"
